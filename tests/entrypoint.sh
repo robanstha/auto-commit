@@ -37,14 +37,15 @@ setup_repo() {
   local tmpdir="$1"
   local branch="${2:-main}"
   mkdir -p "${tmpdir}"
-  git init --bare "${tmpdir}/origin.git" >/dev/null
-  git clone "${tmpdir}/origin.git" "${tmpdir}/work" >/dev/null
+  git init --bare --initial-branch="${branch}" "${tmpdir}/origin.git" >/dev/null
+  git clone --quiet "${tmpdir}/origin.git" "${tmpdir}/work"
   cd "${tmpdir}/work"
-  git checkout -b "${branch}" >/dev/null
+  git checkout -B "${branch}" >/dev/null
   echo "hello" > README.md
   git add README.md
   git -c user.name=test -c user.email=test@example.com commit -m "init" >/dev/null
-  git push origin "${branch}" >/dev/null
+  git push --quiet origin "${branch}"
+  git --git-dir="${tmpdir}/origin.git" symbolic-ref HEAD "refs/heads/${branch}"
 }
 
 run_entrypoint() {
@@ -102,19 +103,18 @@ fi
 
 echo "== fetches remote updates before committing =="
 setup_repo "${tmpdir}/fetch"
-git clone "${tmpdir}/fetch/origin.git" "${tmpdir}/fetch/other" >/dev/null
-git -C "${tmpdir}/fetch/other" checkout main >/dev/null
+git clone --quiet --branch main "${tmpdir}/fetch/origin.git" "${tmpdir}/fetch/other"
 echo "remote" > "${tmpdir}/fetch/other/REMOTE.md"
 git -C "${tmpdir}/fetch/other" add REMOTE.md
 git -C "${tmpdir}/fetch/other" -c user.name=other -c user.email=other@example.com commit -m "remote change" >/dev/null
-git -C "${tmpdir}/fetch/other" push origin main >/dev/null
+git -C "${tmpdir}/fetch/other" push --quiet origin main
 
 cd "${tmpdir}/fetch/work"
 export GITHUB_OUTPUT="${tmpdir}/fetch/output.txt"
 : > "${GITHUB_OUTPUT}"
 run_entrypoint >/dev/null
 assert_eq "remote" "$(git --git-dir="${tmpdir}/fetch/origin.git" show main:REMOTE.md)" "remote change is preserved"
-assert_eq "Auto Commit" "$(git --git-dir="${tmpdir}/fetch/origin.git" log -1 --format='%s')" "commit lands after fetching remote updates"
+assert_eq "Auto Commit" "$(git --git-dir="${tmpdir}/fetch/origin.git" log -1 --format='%s' main)" "commit lands after fetching remote updates"
 assert_eq "3" "$(git --git-dir="${tmpdir}/fetch/origin.git" rev-list --count main)" "history includes init, remote change, and auto commit"
 
 if [[ "${failures}" -ne 0 ]]; then

@@ -35,7 +35,7 @@ The action checks out the repository when needed, creates the commit, and pushes
 
 ### Example
 
-This workflow uses the same settings as this repository: a manual trigger, a run every 6 hours, an empty commit on `main`, and a personal access token stored as `GH_TOKEN_AUTO`.
+This workflow runs on a manual trigger and every 6 hours, creates an empty commit on `main`, and pushes with a personal access token stored as `GH_TOKEN_AUTO`.
 
 ```yaml
 name: "Run"

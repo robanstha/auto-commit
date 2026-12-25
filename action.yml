@@ -1,0 +1,78 @@
+name: Auto Commit
+description: Create and push a commit, including empty commits, to keep a repository active.
+author: robanstha
+branding:
+  icon: git-commit
+  color: green
+
+inputs:
+  github_token:
+    description: Token used to check out and push. Use a personal access token if commits should be attributed to your GitHub account.
+    required: false
+    default: ${{ github.token }}
+  message:
+    description: Commit message.
+    required: false
+    default: Auto Commit
+  author_name:
+    description: Git author and committer name.
+    required: false
+    default: ${{ github.actor }}
+  author_email:
+    description: Git author and committer email.
+    required: false
+    default: ${{ github.actor }}@users.noreply.github.com
+  branch:
+    description: Branch to commit and push to. Defaults to the repository default branch.
+    required: false
+    default: ${{ github.event.repository.default_branch }}
+  empty:
+    description: Create a commit even when there are no file changes. Existing file changes are still included.
+    required: false
+    default: "true"
+  checkout:
+    description: Check out the repository when it is not already present in the workspace.
+    required: false
+    default: "true"
+
+outputs:
+  commit_sha:
+    description: SHA of the commit that was created, if any.
+    value: ${{ steps.commit.outputs.commit_sha }}
+  committed:
+    description: Whether a commit was created and pushed.
+    value: ${{ steps.commit.outputs.committed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Detect existing checkout
+      id: workspace
+      shell: bash
+      run: |
+        if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+          echo "checked_out=true" >> "${GITHUB_OUTPUT}"
+        else
+          echo "checked_out=false" >> "${GITHUB_OUTPUT}"
+        fi
+
+    - name: Check out repository
+      if: inputs.checkout == 'true' && steps.workspace.outputs.checked_out != 'true'
+      uses: actions/checkout@v7
+      with:
+        token: ${{ inputs.github_token }}
+        persist-credentials: true
+        fetch-depth: 1
+        ref: ${{ inputs.branch }}
+
+    - name: Commit and push
+      id: commit
+      shell: bash
+      env:
+        INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}
+        INPUT_MESSAGE: ${{ inputs.message }}
+        INPUT_AUTHOR_NAME: ${{ inputs.author_name }}
+        INPUT_AUTHOR_EMAIL: ${{ inputs.author_email }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        INPUT_EMPTY: ${{ inputs.empty }}
+      run: bash "${GITHUB_ACTION_PATH}/entrypoint.sh"
